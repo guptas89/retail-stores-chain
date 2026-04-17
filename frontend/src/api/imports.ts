@@ -152,3 +152,19 @@ export async function getStagingData(
   );
   return res.data;
 }
+
+export type ImportCleanupResult = {
+  deleted_imports: number;
+  deleted_staging_rows: number;
+  deleted_files: number;
+  cutoff_date: string;
+};
+
+export async function cleanupOldImports(
+  days: number = 7,
+): Promise<ImportCleanupResult> {
+  const res = await apiClient.delete<ImportCleanupResult>("/imports/cleanup", {
+    params: { days },
+  });
+  return res.data;
+}

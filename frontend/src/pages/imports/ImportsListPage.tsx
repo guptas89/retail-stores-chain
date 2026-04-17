@@ -4,9 +4,17 @@ import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
 import Card from "react-bootstrap/Card";
+import Form from "react-bootstrap/Form";
+import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
 import Table from "react-bootstrap/Table";
-import { listImports, type Import } from "../../api/imports";
+import { useToast } from "../../contexts/ToastContext";
+import {
+  listImports,
+  cleanupOldImports,
+  type Import,
+  type ImportCleanupResult,
+} from "../../api/imports";
 
 function getStatusVariant(
   status: string,
@@ -36,9 +44,15 @@ function formatStatus(status: string): string {
 
 export function ImportsListPage() {
   const navigate = useNavigate();
+  const { showSuccess, showError } = useToast();
   const [imports, setImports] = useState<Import[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Cleanup modal state
+  const [showCleanupModal, setShowCleanupModal] = useState(false);
+  const [cleanupDays, setCleanupDays] = useState(7);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
 
   useEffect(() => {
     loadImports();
@@ -59,6 +73,25 @@ export function ImportsListPage() {
     }
   }
 
+  async function handleCleanup() {
+    setCleanupLoading(true);
+    try {
+      const result: ImportCleanupResult = await cleanupOldImports(cleanupDays);
+      showSuccess(
+        `Cleanup complete: ${result.deleted_imports} imports, ${result.deleted_staging_rows} staging rows, ${result.deleted_files} files deleted`,
+      );
+      setShowCleanupModal(false);
+      // Reload imports list
+      await loadImports();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to cleanup old imports";
+      showError(message);
+    } finally {
+      setCleanupLoading(false);
+    }
+  }
+
   return (
     <>
       <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
@@ -68,9 +101,17 @@ export function ImportsListPage() {
             View all pricing imports and their status
           </div>
         </div>
-        <Button variant="primary" onClick={() => navigate("/import")}>
-          New Import
-        </Button>
+        <div className="d-flex gap-2">
+          <Button
+            variant="outline-danger"
+            onClick={() => setShowCleanupModal(true)}
+          >
+            🗑️ Cleanup Old Imports
+          </Button>
+          <Button variant="primary" onClick={() => navigate("/import")}>
+            New Import
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -138,6 +179,64 @@ export function ImportsListPage() {
           </Card.Body>
         </Card>
       )}
+
+      {/* Cleanup Modal */}
+      <Modal
+        show={showCleanupModal}
+        onHide={() => setShowCleanupModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Cleanup Old Imports</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            Delete import records and staging data older than the specified
+            number of days.
+          </p>
+          <Alert variant="info" className="small mb-3">
+            <strong>Note:</strong> This will delete Import records, staging
+            data, and uploaded files. Pricing records (business data) will be
+            preserved.
+          </Alert>
+          <Form.Group>
+            <Form.Label>Delete imports older than (days):</Form.Label>
+            <Form.Control
+              type="number"
+              min={1}
+              max={365}
+              value={cleanupDays}
+              onChange={(e) => setCleanupDays(parseInt(e.target.value) || 7)}
+            />
+            <Form.Text className="text-muted">
+              Default: 7 days (Range: 1-365 days)
+            </Form.Text>
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setShowCleanupModal(false)}
+            disabled={cleanupLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={handleCleanup}
+            disabled={cleanupLoading}
+          >
+            {cleanupLoading ? (
+              <>
+                <Spinner size="sm" className="me-2" />
+                Cleaning up...
+              </>
+            ) : (
+              "Delete Old Imports"
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 }

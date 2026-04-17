@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date as date_type
+from datetime import date as date_type, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from database import SessionLocal, get_db
 from models import Import, ImportStaging, Pricing, Product, Store
 from schemas import (
+    ImportCleanupOut,
     ImportCreateOut,
     ImportMapping,
     ImportMappingFieldsOut,
@@ -348,7 +349,7 @@ def get_import_staging(
 @app.post("/imports/upload", response_model=ImportCreateOut, status_code=status.HTTP_201_CREATED)
 def upload_import(
     file: UploadFile = File(...),
-    uploaded_by: str | None = Form(default=None),
+    uploaded_by: str | None = Form(default="admin"),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     if not file.filename or not file.filename.lower().endswith(".csv"):
@@ -767,4 +768,80 @@ def finalize_import(import_id: int, db: Session = Depends(get_db)) -> dict[str, 
     db.commit()
 
     return {"import_id": import_id, "inserted": inserted, "failed": failed, "status": imp.status}
+
+
+@app.delete("/imports/cleanup", response_model=ImportCleanupOut)
+def cleanup_old_imports(days: int = Query(default=7, ge=1, le=365), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """
+    Delete import records and staging data older than specified days.
+    
+    Args:
+        days: Number of days to retain (default: 7, min: 1, max: 365)
+        
+    Returns:
+        Statistics about deleted records
+        
+    Note:
+        - Deletes Import records older than X days
+        - Deletes associated ImportStaging records
+        - Deletes associated CSV files from disk
+        - Sets import_id to NULL in Pricing records (preserves business data)
+        - Does NOT delete Pricing records themselves
+    """
+    cutoff_date = datetime.now() - timedelta(days=days)
+    
+    # Find old imports
+    old_imports = db.query(Import).filter(Import.created_at < cutoff_date).all()
+    
+    if not old_imports:
+        return {
+            "deleted_imports": 0,
+            "deleted_staging_rows": 0,
+            "deleted_files": 0,
+            "cutoff_date": cutoff_date,
+        }
+    
+    import_ids = [imp.id for imp in old_imports]
+    
+    # Count staging rows before deletion
+    staging_count = (
+        db.query(func.count(ImportStaging.id))
+        .filter(ImportStaging.import_id.in_(import_ids))
+        .scalar()
+        or 0
+    )
+    
+    # Nullify import_id in pricing records (preserve business data)
+    db.query(Pricing).filter(Pricing.import_id.in_(import_ids)).update(
+        {Pricing.import_id: None}, synchronize_session=False
+    )
+    
+    # Delete staging rows (explicit deletion before imports)
+    db.query(ImportStaging).filter(ImportStaging.import_id.in_(import_ids)).delete(synchronize_session=False)
+    
+    # Delete import records
+    deleted_imports = db.query(Import).filter(Import.id.in_(import_ids)).delete(synchronize_session=False)
+    
+    db.commit()
+    
+    # Delete associated files from disk
+    deleted_files = 0
+    for import_id in import_ids:
+        csv_file = _import_csv_path(import_id)
+        mapping_file = _import_mapping_path(import_id)
+        
+        if csv_file.exists():
+            csv_file.unlink()
+            deleted_files += 1
+            
+        if mapping_file.exists():
+            mapping_file.unlink()
+            deleted_files += 1
+    
+    return {
+        "deleted_imports": deleted_imports,
+        "deleted_staging_rows": int(staging_count),
+        "deleted_files": deleted_files,
+        "cutoff_date": cutoff_date,
+    }
 

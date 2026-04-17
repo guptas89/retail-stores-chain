@@ -168,3 +168,12 @@ class PricingUpdate(BaseModel):
     import_id: Optional[int] = None
 
 
+class ImportCleanupOut(BaseModel):
+    """Response for import cleanup operation."""
+
+    deleted_imports: int
+    deleted_staging_rows: int
+    deleted_files: int
+    cutoff_date: datetime
+
+
