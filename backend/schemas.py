@@ -27,6 +27,7 @@ class StoreBase(BaseModel):
     store_id: str = Field(min_length=1, max_length=50)
     name: Optional[str] = Field(default=None, max_length=255)
     address: Optional[str] = Field(default=None, max_length=255)
+    country: str = Field(min_length=2, max_length=100)
     status: Optional[str] = Field(default=None, max_length=50)
     created_by: Optional[str] = Field(default=None, max_length=100)
     updated_by: Optional[str] = Field(default=None, max_length=100)
@@ -39,6 +40,7 @@ class StoreCreate(StoreBase):
 class StoreUpdate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=255)
     address: Optional[str] = Field(default=None, max_length=255)
+    country: Optional[str] = Field(default=None, min_length=2, max_length=100)
     status: Optional[str] = Field(default=None, max_length=50)
     updated_by: Optional[str] = Field(default=None, max_length=100)
 

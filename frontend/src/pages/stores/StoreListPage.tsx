@@ -138,6 +138,11 @@ export function StoreListPage() {
                     </div>
                   ) : null}
 
+                  <div className="mt-2 small">
+                    <div className="text-muted">Country</div>
+                    <div>{store.country}</div>
+                  </div>
+
                   <div className="mt-auto pt-3 d-flex gap-2">
                     <Link
                       to={`/stores/${encodeURIComponent(store.store_id)}`}

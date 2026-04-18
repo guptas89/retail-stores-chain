@@ -14,6 +14,28 @@ import {
 } from "../../api/stores";
 import { useToast } from "../../contexts/ToastContext";
 
+// List of countries for store location
+const COUNTRIES = [
+  "United States",
+  "United Kingdom",
+  "Canada",
+  "Australia",
+  "India",
+  "Germany",
+  "France",
+  "Japan",
+  "China",
+  "Brazil",
+  "Mexico",
+  "Italy",
+  "Spain",
+  "Netherlands",
+  "Singapore",
+] as const;
+
+// Store status options
+const STORE_STATUSES = ["Active", "Closed"] as const;
+
 type StoreAddEditProps = {
   show: boolean;
   onHide: () => void;
@@ -25,6 +47,7 @@ interface FormValues {
   store_id: string;
   name: string;
   address: string;
+  country: string;
   status: string;
 }
 
@@ -42,6 +65,7 @@ export function StoreAddEdit({
       store_id: store?.store_id ?? "",
       name: store?.name ?? "",
       address: store?.address ?? "",
+      country: store?.country ?? "",
       status: store?.status ?? "",
     },
     enableReinitialize: true,
@@ -49,6 +73,9 @@ export function StoreAddEdit({
       const errors: Partial<Record<keyof FormValues, string>> = {};
       if (!values.store_id.trim()) {
         errors.store_id = "Store ID is required";
+      }
+      if (!values.country.trim()) {
+        errors.country = "Country is required";
       }
       return errors;
     },
@@ -60,6 +87,7 @@ export function StoreAddEdit({
           const payload: StoreUpdate = {
             name: values.name || null,
             address: values.address || null,
+            country: values.country || null,
             status: values.status || null,
           };
           result = await updateStore(store!.store_id, payload);
@@ -71,6 +99,7 @@ export function StoreAddEdit({
             store_id: values.store_id,
             name: values.name || null,
             address: values.address || null,
+            country: values.country,
             status: values.status || null,
           };
           result = await createStore(payload);
@@ -162,6 +191,29 @@ export function StoreAddEdit({
           </Form.Group>
 
           <Form.Group className="mb-3">
+            <Form.Label>
+              Country <span className="text-danger">*</span>
+            </Form.Label>
+            <Form.Select
+              name="country"
+              value={formik.values.country}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              isInvalid={formik.touched.country && !!formik.errors.country}
+            >
+              <option value="">Select country...</option>
+              {COUNTRIES.map((country) => (
+                <option key={country} value={country}>
+                  {country}
+                </option>
+              ))}
+            </Form.Select>
+            <Form.Control.Feedback type="invalid">
+              {formik.errors.country}
+            </Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-3">
             <Form.Label>Status</Form.Label>
             <Form.Select
               name="status"
@@ -170,8 +222,11 @@ export function StoreAddEdit({
               onBlur={formik.handleBlur}
             >
               <option value="">Select status...</option>
-              <option value="Active">Active</option>
-              <option value="Closed">Closed</option>
+              {STORE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
             </Form.Select>
           </Form.Group>
         </Modal.Body>

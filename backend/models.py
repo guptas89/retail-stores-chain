@@ -39,6 +39,7 @@ class Store(Base, TimestampMixin, UserAuditMixin):
 
     name = Column(String(255))
     address = Column(String(255))
+    country = Column(String(100), nullable=False, index=True)
     status = Column(String(50))
 
     pricing = relationship("Pricing", back_populates="store")

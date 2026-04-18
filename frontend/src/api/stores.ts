@@ -13,6 +13,7 @@ export type Store = {
   store_id: string;
   name: string | null;
   address: string | null;
+  country: string;
   status: string | null;
   created_by: string | null;
   updated_by: string | null;
@@ -21,6 +22,7 @@ export type Store = {
 };
 
 export async function listStores(params?: {
+  country?: string;
   page?: number;
   page_size?: number;
 }): Promise<Page<Store>> {
@@ -39,6 +41,7 @@ export type StoreCreate = {
   store_id: string;
   name?: string | null;
   address?: string | null;
+  country: string;
   status?: string | null;
   created_by?: string | null;
   updated_by?: string | null;
@@ -47,6 +50,7 @@ export type StoreCreate = {
 export type StoreUpdate = {
   name?: string | null;
   address?: string | null;
+  country?: string | null;
   status?: string | null;
   updated_by?: string | null;
 };

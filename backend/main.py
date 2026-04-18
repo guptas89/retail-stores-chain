@@ -225,6 +225,7 @@ def create_store(payload: StoreCreate, db: Session = Depends(get_db)) -> Store:
         store_id=payload.store_id,
         name=payload.name,
         address=payload.address,
+        country=payload.country,
         status=payload.status,
         created_by=payload.created_by,
         updated_by=payload.updated_by,
@@ -244,11 +245,15 @@ def create_store(payload: StoreCreate, db: Session = Depends(get_db)) -> Store:
 
 @app.get("/stores", response_model=Page[StoreOut])
 def list_stores(
+    country: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> Page[StoreOut]:
-    q = db.query(Store).order_by(Store.id.asc())
+    q = db.query(Store)
+    if country:
+        q = q.filter(Store.country == country)
+    q = q.order_by(Store.id.asc())
     total = q.with_entities(func.count(Store.id)).scalar() or 0
     items = q.offset((page - 1) * page_size).limit(page_size).all()
     return Page[StoreOut].from_items(items=items, total=int(total), page=page, page_size=page_size)

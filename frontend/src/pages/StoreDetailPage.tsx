@@ -177,6 +177,10 @@ export function StoreDetailPage() {
               <div>{state.store.address ?? "—"}</div>
             </div>
             <div className="col-6 col-md-3">
+              <div className="text-muted small">Country</div>
+              <div>{state.store.country}</div>
+            </div>
+            <div className="col-6 col-md-3">
               <div className="text-muted small">Created by</div>
               <div>{state.store.created_by ?? "—"}</div>
             </div>
