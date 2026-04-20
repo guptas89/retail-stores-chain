@@ -2,7 +2,7 @@ import Button from "react-bootstrap/Button";
 import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
 
-type ConfirmationModalProps = {
+export type ConfirmationModalProps = {
   show: boolean;
   onHide: () => void;
   onConfirm: () => void;

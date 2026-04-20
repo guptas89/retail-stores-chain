@@ -4,6 +4,7 @@ import Button from "react-bootstrap/Button";
 import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
 import Table from "react-bootstrap/Table";
+import Pagination from "react-bootstrap/Pagination";
 import { listPricing, type Pricing } from "../../api/pricing";
 import { type Product } from "../../api/products";
 import { PricingAddEdit } from "./PricingAddEdit";
@@ -28,6 +29,11 @@ export function PricingList({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const pageSize = 10;
+
   const [showPricingModal, setShowPricingModal] = useState(false);
   const [editingPricing, setEditingPricing] = useState<Pricing | null>(null);
 
@@ -36,12 +42,13 @@ export function PricingList({
 
   useEffect(() => {
     if (show && storeId && sku) {
-      loadPricing();
+      setPage(1); // Reset to page 1 when modal opens
+      loadPricing(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, storeId, sku]);
 
-  async function loadPricing() {
+  async function loadPricing(pageNum: number = page) {
     if (!storeId || !sku) return;
     setLoading(true);
     setError(null);
@@ -49,15 +56,23 @@ export function PricingList({
       const data = await listPricing({
         store_id: storeId,
         sku,
-        page_size: 200,
+        page: pageNum,
+        page_size: pageSize,
       });
       setPricingRows(data.items);
+      setTotal(data.total);
+      setTotalPages(data.pages);
+      setPage(pageNum);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed to load pricing";
       setError(message);
     } finally {
       setLoading(false);
     }
+  }
+
+  function handlePageChange(newPage: number) {
+    loadPricing(newPage);
   }
 
   function handleAddPricing() {
@@ -111,44 +126,97 @@ export function PricingList({
               No pricing found for this product in this store.
             </Alert>
           ) : (
-            <Table responsive bordered hover size="sm" className="mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th>Date</th>
-                  <th className="text-end">Price</th>
-                  <th>Import</th>
-                  <th style={{ width: "140px" }} className="text-end">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pricingRows.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.date}</td>
-                    <td className="text-end">${r.price}</td>
-                    <td className="text-muted">{r.import_id ?? "Manual"}</td>
-                    <td className="text-end">
-                      <Button
-                        variant="outline-primary"
-                        size="sm"
-                        className="me-1"
-                        onClick={() => handleEditPricing(r)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline-danger"
-                        size="sm"
-                        onClick={() => handleDeleteClick(r)}
-                      >
-                        Delete
-                      </Button>
-                    </td>
+            <>
+              <div className="mb-2 text-muted small">
+                Showing {pricingRows.length} of {total} pricing records
+              </div>
+              <Table responsive bordered hover size="sm" className="mb-3">
+                <thead className="table-light">
+                  <tr>
+                    <th>Date</th>
+                    <th className="text-end">Price</th>
+                    <th>Import</th>
+                    <th style={{ width: "140px" }} className="text-end">
+                      Actions
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
+                </thead>
+                <tbody>
+                  {pricingRows.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.date}</td>
+                      <td className="text-end">${r.price}</td>
+                      <td className="text-muted">{r.import_id ?? "Manual"}</td>
+                      <td className="text-end">
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          className="me-1"
+                          onClick={() => handleEditPricing(r)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline-danger"
+                          size="sm"
+                          onClick={() => handleDeleteClick(r)}
+                        >
+                          Delete
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+
+              {totalPages > 1 && (
+                <div className="d-flex justify-content-center">
+                  <Pagination size="sm">
+                    <Pagination.First
+                      onClick={() => handlePageChange(1)}
+                      disabled={page === 1}
+                    />
+                    <Pagination.Prev
+                      onClick={() => handlePageChange(page - 1)}
+                      disabled={page === 1}
+                    />
+
+                    {/* Show page numbers */}
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (page <= 3) {
+                        pageNum = i + 1;
+                      } else if (page >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = page - 2 + i;
+                      }
+
+                      return (
+                        <Pagination.Item
+                          key={pageNum}
+                          active={pageNum === page}
+                          onClick={() => handlePageChange(pageNum)}
+                        >
+                          {pageNum}
+                        </Pagination.Item>
+                      );
+                    })}
+
+                    <Pagination.Next
+                      onClick={() => handlePageChange(page + 1)}
+                      disabled={page === totalPages}
+                    />
+                    <Pagination.Last
+                      onClick={() => handlePageChange(totalPages)}
+                      disabled={page === totalPages}
+                    />
+                  </Pagination>
+                </div>
+              )}
+            </>
           )}
         </Modal.Body>
         <Modal.Footer>

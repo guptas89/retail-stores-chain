@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
-import Button from "react-bootstrap/Button";
-import Card from "react-bootstrap/Card";
 import Col from "react-bootstrap/Col";
 import Row from "react-bootstrap/Row";
 import Spinner from "react-bootstrap/Spinner";
@@ -10,6 +8,7 @@ import { Link } from "react-router-dom";
 import { listStores, type Store } from "../../api/stores";
 import { StoreAddEdit } from "./StoreAddEdit";
 import { StoreDelete } from "./StoreDelete";
+import { Button, Card } from "../../components";
 
 function statusVariant(status: Store["status"]) {
   if (!status) return "secondary";
@@ -117,13 +116,11 @@ export function StoreListPage() {
         <Row xs={1} md={2} lg={3} className="g-3">
           {stores.map((store) => (
             <Col key={store.id}>
-              <Card className="h-100 shadow-sm">
-                <Card.Body className="d-flex flex-column">
+              <Card className="h-100" shadow="sm">
+                <div className="d-flex flex-column">
                   <div className="d-flex align-items-start justify-content-between gap-2">
                     <div>
-                      <Card.Title className="mb-1">
-                        {store.name ?? "Unnamed store"}
-                      </Card.Title>
+                      <h5 className="mb-1">{store.name ?? "Unnamed store"}</h5>
                       <div className="text-muted small">{store.store_id}</div>
                     </div>
                     <Badge bg={statusVariant(store.status)}>
@@ -165,7 +162,7 @@ export function StoreListPage() {
                       Delete
                     </Button>
                   </div>
-                </Card.Body>
+                </div>
               </Card>
             </Col>
           ))}

@@ -10,6 +10,8 @@ import { getStore, type Store } from "../../api/stores";
 import { listProducts, type Product } from "../../api/products";
 import { StoreAddEdit } from "./StoreAddEdit";
 import { StoreDelete } from "./StoreDelete";
+import { ProductAddEdit } from "../products/ProductAddEdit";
+import { ProductDelete } from "../products/ProductDelete";
 import { PricingList } from "../pricing/PricingList";
 
 function statusVariant(status: Store["status"]) {
@@ -32,7 +34,14 @@ export function StoreDetailPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  const selectedProduct = useMemo(() => {
+  const [productModals, setProductModals] = useState({
+    add: false,
+    edit: false,
+    delete: false,
+  });
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  const selectedProductForPricing = useMemo(() => {
     if (!pricingSku) return null;
     return products.find((p) => p.sku === pricingSku) ?? null;
   }, [pricingSku, products]);
@@ -78,6 +87,38 @@ export function StoreDetailPage() {
 
   function handleDeleteSuccess() {
     navigate("/");
+  }
+
+  async function reloadProducts() {
+    if (!storeId) return;
+    try {
+      const productsRes = await listProducts({
+        store_id: storeId,
+        page: 1,
+        page_size: 200,
+      });
+      setProducts(productsRes.items);
+    } catch (err) {
+      console.error("Failed to reload products:", err);
+    }
+  }
+
+  function handleProductSuccess() {
+    reloadProducts();
+  }
+
+  function handleProductDeleteSuccess() {
+    reloadProducts();
+  }
+
+  function openEditProduct(product: Product) {
+    setSelectedProduct(product);
+    setProductModals({ ...productModals, edit: true });
+  }
+
+  function openDeleteProduct(product: Product) {
+    setSelectedProduct(product);
+    setProductModals({ ...productModals, delete: true });
   }
 
   if (!storeId) {
@@ -142,6 +183,10 @@ export function StoreDetailPage() {
               <div>{store.address ?? "—"}</div>
             </div>
             <div className="col-6 col-md-3">
+              <div className="text-muted small">Country</div>
+              <div>{store.country}</div>
+            </div>
+            <div className="col-6 col-md-3">
               <div className="text-muted small">Created by</div>
               <div>{store.created_by ?? "—"}</div>
             </div>
@@ -159,7 +204,14 @@ export function StoreDetailPage() {
           <div className="text-muted small">
             Click “Pricing” to view price history for this store.
           </div>
-        </div>
+        </div>{" "}
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => setProductModals({ ...productModals, add: true })}
+        >
+          Add Product
+        </Button>{" "}
       </div>
 
       <Card className="shadow-sm">
@@ -167,9 +219,9 @@ export function StoreDetailPage() {
           <Table responsive hover className="mb-0 align-middle">
             <thead className="table-light">
               <tr>
-                <th style={{ width: "32%" }}>Product</th>
+                <th style={{ width: "30%" }}>Product</th>
                 <th>SKU</th>
-                <th style={{ width: 140 }} className="text-end">
+                <th style={{ width: 240 }} className="text-end">
                   Action
                 </th>
               </tr>
@@ -177,8 +229,14 @@ export function StoreDetailPage() {
             <tbody>
               {products.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="text-center text-muted py-4">
-                    No products found.
+                  <td colSpan={3} className="text-center text-muted py-5">
+                    <div className="mb-2">
+                      No products found for this store.
+                    </div>
+                    <div className="small">
+                      Click the "Add Product" button above to create your first
+                      product.
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -187,13 +245,29 @@ export function StoreDetailPage() {
                     <td>{p.product_name ?? "Unnamed product"}</td>
                     <td className="text-muted">{p.sku}</td>
                     <td className="text-end">
-                      <Button
-                        size="sm"
-                        variant="outline-secondary"
-                        onClick={() => openPricing(p.sku)}
-                      >
-                        Pricing
-                      </Button>
+                      <div className="d-flex gap-1 justify-content-end">
+                        <Button
+                          size="sm"
+                          variant="outline-secondary"
+                          onClick={() => openPricing(p.sku)}
+                        >
+                          Pricing
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline-primary"
+                          onClick={() => openEditProduct(p)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline-danger"
+                          onClick={() => openDeleteProduct(p)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -208,7 +282,7 @@ export function StoreDetailPage() {
         onHide={() => setPricingOpen(false)}
         storeId={storeId || null}
         sku={pricingSku}
-        product={selectedProduct}
+        product={selectedProductForPricing}
       />
 
       <StoreAddEdit
@@ -223,6 +297,34 @@ export function StoreDetailPage() {
         onHide={() => setShowDeleteModal(false)}
         onSuccess={handleDeleteSuccess}
         store={store}
+      />
+
+      <ProductAddEdit
+        show={productModals.add}
+        onHide={() => setProductModals({ ...productModals, add: false })}
+        onSuccess={handleProductSuccess}
+        defaultStoreId={storeId}
+      />
+
+      <ProductAddEdit
+        show={productModals.edit}
+        onHide={() => {
+          setProductModals({ ...productModals, edit: false });
+          setSelectedProduct(null);
+        }}
+        onSuccess={handleProductSuccess}
+        product={selectedProduct}
+        defaultStoreId={storeId}
+      />
+
+      <ProductDelete
+        show={productModals.delete}
+        onHide={() => {
+          setProductModals({ ...productModals, delete: false });
+          setSelectedProduct(null);
+        }}
+        onSuccess={handleProductDeleteSuccess}
+        product={selectedProduct}
       />
     </>
   );
